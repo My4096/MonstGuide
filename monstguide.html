@@ -182,8 +182,8 @@ cv.addEventListener('pointerdown',e=>{
   const p=pos(e);
   const hk=(!placing&&r.start&&r.visible&&r.refOn&&r.ref)?refHit(r,p):null;
   if(hk){drag=hk.k;off=hk.off;cv.setPointerCapture(e.pointerId);render();return}
-  if(placing||!r.start){setStart(r,p);drag='start';r.visible=true}
-  else drag=Math.hypot(p.x-r.start.x,p.y-r.start.y)<32*p.s?'start':'aim';
+  if(placing||!r.start){setStart(r,p);drag='start';off={x:0,y:0};r.visible=true}
+  else{drag=Math.hypot(p.x-r.start.x,p.y-r.start.y)<Math.max(70,36*p.s)?'start':'aim';if(drag==='start')off={x:p.x-r.start.x,y:p.y-r.start.y}}
   if(drag==='aim')aim(r,p);
   cv.setPointerCapture(e.pointerId);
   render();
@@ -191,7 +191,7 @@ cv.addEventListener('pointerdown',e=>{
 cv.addEventListener('pointermove',e=>{
   if(!drag)return;
   const r=cur(),p=pos(e);
-  if(drag==='start')setStart(r,p);else if(drag==='aim')aim(r,p);else refDrag(r,p);
+  if(drag==='start')setStart(r,{x:p.x-off.x,y:p.y-off.y});else if(drag==='aim')aim(r,p);else refDrag(r,p);
   render();
 });
 const end=()=>{if(!drag)return;drag=null;placing=false;save();render()};
@@ -231,7 +231,10 @@ function render(){
     if(on&&rt.start){
       h+='<div class="ctl"><div><label>ルート名</label><input type="text" data-a="name" maxlength="30" value="'+esc(rt.name)+'"></div>'
       +'<div><label>色</label><div class="row">'+COLORS.map(c=>'<button class="mini sw2'+(c===rt.color?' on':'')+'" data-a="col" data-c="'+c+'" style="background:'+c+'" aria-label="色 '+c+'"></button>').join('')+'<input type="color" data-a="colin" value="'+rt.color+'" aria-label="色を選択"></div></div>'
-      +'<div class="row sp"><span>開始位置 ('+rt.start.x+', '+rt.start.y+')</span><button class="mini" data-a="replace">選び直す</button></div>'
+      +'<div class="row sp"><span>開始位置</span><button class="mini" data-a="replace">選び直す</button></div>'
+      +['x','y'].map(k=>'<div class="row"><span style="width:14px">'+k.toUpperCase()+'</span><button class="mini" data-a="n'+k+'" data-d="-10">−10</button><button class="mini" data-a="n'+k+'" data-d="-1">−1</button>'
+        +'<input type="number" step="1" min="'+(k==='x'?wall().L:wall().T)+'" max="'+(k==='x'?wall().R:wall().B)+'" data-a="s'+k+'" value="'+rt.start[k]+'" aria-label="開始位置'+k.toUpperCase()+'座標">'
+        +'<button class="mini" data-a="n'+k+'" data-d="1">＋1</button><button class="mini" data-a="n'+k+'" data-d="10">＋10</button></div>').join('')
       +'<div><label>発射方向（0〜1023 / 上が0・時計回り）　'+(rt.angle*360/STEPS).toFixed(2)+'°</label><div class="row">'
       +'<button class="mini" data-a="ang" data-d="-10">−10</button><button class="mini" data-a="ang" data-d="-1">−1</button>'
       +'<input type="number" min="0" max="1023" step="1" data-a="angin" value="'+rt.angle+'">'
@@ -254,7 +257,8 @@ $('#list').addEventListener('click',e=>{
   else if(a==='ang')rt.angle=wrap(rt.angle+d);
   else if(a==='bnc')rt.bounces=clamp(rt.bounces+d,0,60);
   else if(a==='col')rt.color=e.target.dataset.c;
-  else if(a==='angin'||a==='bncin'||a==='name'||a==='colin')return;
+  else if(a==='nx'||a==='ny')setStart(rt,{x:rt.start.x+(a==='nx'?d:0),y:rt.start.y+(a==='ny'?d:0)});
+  else if(a==='angin'||a==='bncin'||a==='name'||a==='colin'||a==='sx'||a==='sy')return;
   else{if(sel!==id)placing=false;sel=id}
   save();render();
 });
@@ -265,6 +269,7 @@ $('#list').addEventListener('change',e=>{
   else if(a==='ref'){rt.refOn=e.target.checked;if(rt.refOn&&!rt.ref)rt.ref={cx:W/2,cy:(M.t+H-M.b)/2,len:600}}
   else if(a==='name')rt.name=e.target.value.trim().slice(0,30)||rt.name;
   else if(a==='colin')rt.color=e.target.value;
+  else if(a==='sx'||a==='sy'){const v=parseFloat(e.target.value);if(isFinite(v))setStart(rt,{x:a==='sx'?v:rt.start.x,y:a==='sy'?v:rt.start.y})}
   else if(a==='angin')rt.angle=wrap(+e.target.value||0);
   else if(a==='bncin')rt.bounces=clamp(Math.round(+e.target.value)||0,0,60);
   save();render();
